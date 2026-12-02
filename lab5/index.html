@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Лабораторная работа 5 — Группа 10А (Вариант 11)</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <header class="sidebar-header">
+                <h1>Алгоритмы отсечения</h1>
+                <p class="subtitle">Вариант 11 • Группа 10А (Robustness + Big Data)</p>
+            </header>
+
+            <section class="panel-section">
+                <label class="section-label">Режим работы</label>
+                <div class="mode-grid">
+                    <button id="btnModeSegments" class="segment-btn active" type="button">Отрезки</button>
+                    <button id="btnModePolygon" class="segment-btn" type="button">Многоугольники</button>
+                    <button id="btnModeBigData" class="segment-btn" type="button">Big Data (500k)</button>
+                    <button id="btnModeAnalytics" class="segment-btn" type="button">Аналитика</button>
+                </div>
+            </section>
+
+            <section class="panel-section" id="sectionStandardData">
+                <label class="section-label">Входные данные</label>
+                <div class="file-actions">
+                    <label class="btn btn-primary file-upload-btn">
+                        Загрузить (.txt)
+                        <input type="file" id="fileInput" accept=".txt,.dat" hidden>
+                    </label>
+                    <button id="btnDownloadSample" class="btn btn-secondary" type="button">Пример</button>
+                </div>
+                <div class="preset-buttons">
+                    <button id="btnPresetBasic" class="btn btn-ghost" type="button">Базовый набор</button>
+                    <button id="btnPresetCorner" class="btn btn-ghost" type="button">Вырожденные случаи (ε = 10⁻⁷)</button>
+                    <button id="btnPresetConcave" class="btn btn-ghost" type="button">Вогнутый + распад на части</button>
+                    <button id="btnPresetHole" class="btn btn-ghost" type="button">Многоугольник с дырой</button>
+                    <button id="btnPresetRandom" class="btn btn-ghost" type="button">Случайные данные</button>
+                </div>
+                <div id="fileStatus" class="status-text">Загружен базовый набор</div>
+            </section>
+
+            <section class="panel-section hidden" id="sectionBigDataControls">
+                <label class="section-label">Параметры Big Data & Quadtree</label>
+                <div class="control-row">
+                    <span>Отрезков:</span>
+                    <select id="selectBigCount">
+                        <option value="100000">100 000</option>
+                        <option value="250000">250 000</option>
+                        <option value="500000" selected>500 000</option>
+                        <option value="750000">750 000</option>
+                    </select>
+                </div>
+                <div class="control-row">
+                    <span>Глубина Quadtree:</span>
+                    <input type="range" id="rangeTreeDepth" min="2" max="10" value="7">
+                    <strong id="labelTreeDepth">7</strong>
+                </div>
+                <label class="checkbox-row">
+                    <input type="checkbox" id="chkShowQuadtree" checked>
+                    <span>Показывать сетку Quadtree</span>
+                </label>
+                <label class="checkbox-row">
+                    <input type="checkbox" id="chkUseQuadtree" checked>
+                    <span>Использовать Quadtree + AABB</span>
+                </label>
+                <button id="btnRebuildBigData" class="btn btn-primary" type="button">Сгенерировать и построить индекс</button>
+            </section>
+
+            <section class="panel-section hidden" id="sectionAnalyticsControls">
+                <label class="section-label">Бенчмарк производительности</label>
+                <p class="hint">Замеряет время отсечения на 500 000 отрезках при разной глубине Quadtree и разной плотности данных.</p>
+                <button id="btnRunBenchmark" class="btn btn-primary" type="button">Запустить бенчмарк</button>
+                <div id="benchmarkStatus" class="status-text">Готов к запуску</div>
+            </section>
+
+            <section class="panel-section" id="sectionWindowCoords">
+                <label class="section-label">Отсекающее окно</label>
+                <div class="coords-grid">
+                    <div class="input-group">
+                        <span>X<sub>min</sub></span>
+                        <input type="number" id="inputXmin" step="0.5">
+                    </div>
+                    <div class="input-group">
+                        <span>Y<sub>min</sub></span>
+                        <input type="number" id="inputYmin" step="0.5">
+                    </div>
+                    <div class="input-group">
+                        <span>X<sub>max</sub></span>
+                        <input type="number" id="inputXmax" step="0.5">
+                    </div>
+                    <div class="input-group">
+                        <span>Y<sub>max</sub></span>
+                        <input type="number" id="inputYmax" step="0.5">
+                    </div>
+                </div>
+                <p class="hint">Перетаскивайте окно мышкой на плоскости для проверки в реальном времени.</p>
+            </section>
+
+            <section class="panel-section">
+                <label class="section-label">Статистика и телеметрия</label>
+                <div class="stats-card" id="statsOutput"></div>
+            </section>
+
+            <section class="panel-section legend-section">
+                <label class="section-label">Обозначения</label>
+                <ul class="legend-list">
+                    <li><span class="swatch swatch-window"></span>Отсекающее окно</li>
+                    <li><span class="swatch swatch-original"></span>Исходная геометрия</li>
+                    <li><span class="swatch swatch-clipped"></span>Видимая часть (результат)</li>
+                    <li><span class="swatch swatch-tree"></span>Узлы Quadtree</li>
+                </ul>
+            </section>
+        </aside>
+
+        <main class="canvas-workspace">
+            <canvas id="sceneCanvas"></canvas>
+
+            <div id="analyticsView" class="analytics-view hidden">
+                <div class="analytics-header">
+                    <h2>Аналитический отчёт производительности</h2>
+                    <p>Сравнение пространственного индекса Quadtree + AABB и полного перебора O(N)</p>
+                </div>
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3>Время отсечения vs Глубина Quadtree (500 000 отрезков)</h3>
+                        <canvas id="chartDepth"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Время отсечения vs Количество отрезков (Quadtree vs O(N))</h3>
+                        <canvas id="chartDensity"></canvas>
+                    </div>
+                </div>
+                <div class="table-card" id="benchmarkTableContainer"></div>
+            </div>
+
+            <div class="canvas-toolbar" id="canvasToolbar">
+                <span id="fpsBadge" class="toolbar-chip">60 FPS</span>
+                <span id="cursorCoords" class="toolbar-chip">X: 0.00, Y: 0.00</span>
+                <button id="btnZoomIn" class="toolbar-btn" type="button">+</button>
+                <button id="btnZoomOut" class="toolbar-btn" type="button">−</button>
+                <button id="btnResetView" class="toolbar-btn" type="button">Сброс</button>
+            </div>
+        </main>
+    </div>
+
+    <script src="geometry.js"></script>
+    <script src="clipping.js"></script>
+    <script src="spatial.js"></script>
+    <script src="renderer.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
