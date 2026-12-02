@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Лабораторная работа 6 — 3D-модель буквы «Ш»</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <header class="sidebar-header">
+                <h1>3D-визуализация</h1>
+                <p>Каркасная модель, преобразования и проекции</p>
+            </header>
+
+            <section class="panel-section">
+                <h2>Объект (6а)</h2>
+                <div class="object-meta">
+                    <span class="object-name">Буква «Ш»</span>
+                    <span class="stats-bar" id="model-stats">Вершин: 24 · Рёбер: 36</span>
+                </div>
+                <div class="checkbox-group">
+                    <label><input type="checkbox" id="toggle-axes" checked> Оси координат</label>
+                    <label><input type="checkbox" id="toggle-grid" checked> Сетка Oxz</label>
+                    <label><input type="checkbox" id="toggle-vertices" checked> Вершины</label>
+                    <label><input type="checkbox" id="toggle-rot-axis" checked> Ось вращения</label>
+                </div>
+            </section>
+
+            <section class="panel-section">
+                <h2>Масштабирование (6б)</h2>
+                <div class="slider-grid">
+                    <label for="scale-x">Sx</label>
+                    <input type="range" id="scale-x" min="0.2" max="2.5" step="0.05" value="1">
+                    <input type="number" id="scale-x-num" min="0.2" max="2.5" step="0.05" value="1">
+
+                    <label for="scale-y">Sy</label>
+                    <input type="range" id="scale-y" min="0.2" max="2.5" step="0.05" value="1">
+                    <input type="number" id="scale-y-num" min="0.2" max="2.5" step="0.05" value="1">
+
+                    <label for="scale-z">Sz</label>
+                    <input type="range" id="scale-z" min="0.2" max="2.5" step="0.05" value="1">
+                    <input type="number" id="scale-z-num" min="0.2" max="2.5" step="0.05" value="1">
+                </div>
+            </section>
+
+            <section class="panel-section">
+                <h2>Перенос (6б)</h2>
+                <div class="slider-grid">
+                    <label for="trans-x">Tx</label>
+                    <input type="range" id="trans-x" min="-4" max="4" step="0.1" value="0">
+                    <input type="number" id="trans-x-num" min="-4" max="4" step="0.1" value="0">
+
+                    <label for="trans-y">Ty</label>
+                    <input type="range" id="trans-y" min="-4" max="4" step="0.1" value="0">
+                    <input type="number" id="trans-y-num" min="-4" max="4" step="0.1" value="0">
+
+                    <label for="trans-z">Tz</label>
+                    <input type="range" id="trans-z" min="-4" max="4" step="0.1" value="0">
+                    <input type="number" id="trans-z-num" min="-4" max="4" step="0.1" value="0">
+                </div>
+            </section>
+
+            <section class="panel-section">
+                <h2>Вращение вокруг произвольной оси (6б)</h2>
+                <div class="preset-row">
+                    <button type="button" class="btn-chip" data-axis="1,0,0">OX</button>
+                    <button type="button" class="btn-chip" data-axis="0,1,0">OY</button>
+                    <button type="button" class="btn-chip" data-axis="0,0,1">OZ</button>
+                    <button type="button" class="btn-chip" data-axis="1,1,1">(1, 1, 1)</button>
+                </div>
+
+                <div class="sub-label">Точка на оси P₀ (x₀, y₀, z₀)</div>
+                <div class="triple-input">
+                    <input type="number" id="axis-px" step="0.1" value="0" aria-label="x0">
+                    <input type="number" id="axis-py" step="0.1" value="0" aria-label="y0">
+                    <input type="number" id="axis-pz" step="0.1" value="0" aria-label="z0">
+                </div>
+
+                <div class="sub-label">Направляющий вектор u (ux, uy, uz)</div>
+                <div class="triple-input">
+                    <input type="number" id="axis-ux" step="0.1" value="0" aria-label="ux">
+                    <input type="number" id="axis-uy" step="0.1" value="1" aria-label="uy">
+                    <input type="number" id="axis-uz" step="0.1" value="0" aria-label="uz">
+                </div>
+
+                <div class="slider-grid angle-row">
+                    <label for="rot-angle">θ (°)</label>
+                    <input type="range" id="rot-angle" min="-180" max="180" step="1" value="0">
+                    <input type="number" id="rot-angle-num" min="-360" max="360" step="1" value="0">
+                </div>
+            </section>
+
+            <section class="panel-section">
+                <h2>Итоговая матрица M = T · R · S</h2>
+                <div class="matrix-wrapper">
+                    <table class="matrix-table" id="matrix-output"></table>
+                </div>
+            </section>
+
+            <div class="action-buttons">
+                <button type="button" id="reset-transform" class="btn-primary">Сбросить преобразования</button>
+                <button type="button" id="reset-camera" class="btn-secondary">Сбросить камеру</button>
+            </div>
+        </aside>
+
+        <main class="workspace">
+            <section class="card main-viewport">
+                <div class="card-header">
+                    <span class="card-title">3D-пространство (каркасная модель буквы «Ш»)</span>
+                    <span class="card-hint">ЛКМ — вращение камеры · Колесо — масштаб</span>
+                </div>
+                <div class="canvas-container">
+                    <canvas id="canvas-3d"></canvas>
+                </div>
+            </section>
+
+            <section class="projections-grid">
+                <div class="card projection-card">
+                    <div class="card-header">
+                        <span class="card-title">Проекция Oxy</span>
+                        <span class="badge">z = 0</span>
+                    </div>
+                    <div class="canvas-container">
+                        <canvas id="canvas-oxy"></canvas>
+                    </div>
+                </div>
+
+                <div class="card projection-card">
+                    <div class="card-header">
+                        <span class="card-title">Проекция Oxz</span>
+                        <span class="badge">y = 0</span>
+                    </div>
+                    <div class="canvas-container">
+                        <canvas id="canvas-oxz"></canvas>
+                    </div>
+                </div>
+
+                <div class="card projection-card">
+                    <div class="card-header">
+                        <span class="card-title">Проекция Oyz</span>
+                        <span class="badge">x = 0</span>
+                    </div>
+                    <div class="canvas-container">
+                        <canvas id="canvas-oyz"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="js/math3d.js"></script>
+    <script src="js/geometry.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
