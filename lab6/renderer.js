@@ -33,28 +33,34 @@ const Renderer3D = (() => {
         return { ctx, width, height };
     }
 
-    function getCameraBasis(camera) {
+    function getCameraBasis(camera, target = [0, 0, 0]) {
         const cosP = Math.cos(camera.pitch);
         const sinP = Math.sin(camera.pitch);
         const cosY = Math.cos(camera.yaw);
         const sinY = Math.sin(camera.yaw);
 
-        const target = [0, 0, 0];
+        const pivot = Array.isArray(target) && target.length === 3 ? target : [0, 0, 0];
         const eye = [
-            camera.distance * cosP * sinY,
-            camera.distance * sinP,
-            camera.distance * cosP * cosY
+            pivot[0] + camera.distance * cosP * sinY,
+            pivot[1] + camera.distance * sinP,
+            pivot[2] + camera.distance * cosP * cosY
         ];
         const up = [0, 1, 0];
-        const viewMatrix = Math3D.lookAt(eye, target, up);
-        return { eye, target, viewMatrix };
+        const viewMatrix = Math3D.lookAt(eye, pivot, up);
+        return { eye, target: pivot, viewMatrix };
+    }
+
+    function projectPointToScreen(point, vpMatrix, width, height) {
+        const clip = Math3D.transformHomogeneous(vpMatrix, [point[0], point[1], point[2], 1]);
+        const screen = Math3D.projectClipToScreen(clip, width, height);
+        if (!screen) return null;
+        if (screen.z < -0.05 || screen.z > 1.05) return null;
+        return screen;
     }
 
     function drawSegmentClip(ctx, p1, p2, vpMatrix, width, height, color, lineWidth, dashed) {
-        const c1 = Math3D.transformHomogeneous(vpMatrix, [p1[0], p1[1], p1[2], 1]);
-        const c2 = Math3D.transformHomogeneous(vpMatrix, [p2[0], p2[1], p2[2], 1]);
-        const s1 = Math3D.projectClipToScreen(c1, width, height);
-        const s2 = Math3D.projectClipToScreen(c2, width, height);
+        const s1 = projectPointToScreen(p1, vpMatrix, width, height);
+        const s2 = projectPointToScreen(p2, vpMatrix, width, height);
         if (!s1 || !s2) return;
 
         ctx.save();
@@ -69,8 +75,8 @@ const Renderer3D = (() => {
     }
 
     function rasterizeZBufferTriangles(ctx, width, height, vertices, triangles, vpMatrix, modelMatrix, eye, lightPos, options) {
-        const wInt = Math.max(1, Math.floor(width));
-        const hInt = Math.max(1, Math.floor(height));
+        const wInt = ctx.canvas.width;
+        const hInt = ctx.canvas.height;
         const depthBuffer = new Float32Array(wInt * hInt);
         depthBuffer.fill(Infinity);
 
@@ -103,9 +109,9 @@ const Renderer3D = (() => {
                 continue;
             }
 
-            const s0 = Math3D.projectClipToScreen(Math3D.transformHomogeneous(vpMatrix, [p0[0], p0[1], p0[2], 1]), wInt, hInt);
-            const s1 = Math3D.projectClipToScreen(Math3D.transformHomogeneous(vpMatrix, [p1[0], p1[1], p1[2], 1]), wInt, hInt);
-            const s2 = Math3D.projectClipToScreen(Math3D.transformHomogeneous(vpMatrix, [p2[0], p2[1], p2[2], 1]), wInt, hInt);
+            const s0 = projectPointToScreen(p0, vpMatrix, wInt, hInt);
+            const s1 = projectPointToScreen(p1, vpMatrix, wInt, hInt);
+            const s2 = projectPointToScreen(p2, vpMatrix, wInt, hInt);
             if (!s0 || !s1 || !s2) continue;
 
             const minX = Math.max(0, Math.floor(Math.min(s0.x, s1.x, s2.x)));
@@ -139,8 +145,10 @@ const Renderer3D = (() => {
                     if (w0 >= -1e-4 && w1 >= -1e-4 && w2 >= -1e-4) {
                         const z = w0 * s0.z + w1 * s1.z + w2 * s2.z;
                         const idx = py * wInt + px;
-                        if (z < depthBuffer[idx]) {
-                            depthBuffer[idx] = z;
+                        if (!options.showSolid || z < depthBuffer[idx]) {
+                            if (options.showSolid) {
+                                depthBuffer[idx] = z;
+                            }
                             const pIdx = idx * 4;
                             data[pIdx] = r;
                             data[pIdx + 1] = g;
@@ -155,10 +163,10 @@ const Renderer3D = (() => {
         ctx.putImageData(imgData, 0, 0);
     }
 
-    function render3DView(canvas, vertices, edges, triangles, modelMatrix, state) {
+    function render3DView(canvas, vertices, edges, triangles, modelMatrix, state, target = [0, 0, 0]) {
         const { ctx, width, height } = prepareCanvas(canvas);
         const { camera, options, transform, light } = state;
-        const { eye, viewMatrix } = getCameraBasis(camera);
+        const { eye, viewMatrix } = getCameraBasis(camera, target);
         const aspect = width / Math.max(1, height);
         const projMatrix = Math3D.perspective(45, aspect, 0.2, 100);
         const vpMatrix = Math3D.multiply(projMatrix, viewMatrix);
@@ -181,11 +189,7 @@ const Renderer3D = (() => {
             ];
             for (const axis of axes) {
                 drawSegmentClip(ctx, axis.from, axis.to, vpMatrix, width, height, axis.color, 1.6, false);
-                const tipScreen = Math3D.projectClipToScreen(
-                    Math3D.transformHomogeneous(vpMatrix, [axis.to[0], axis.to[1], axis.to[2], 1]),
-                    width,
-                    height
-                );
+                const tipScreen = projectPointToScreen(axis.to, vpMatrix, width, height);
                 if (tipScreen) {
                     ctx.fillStyle = axis.color;
                     ctx.font = "bold 12px -apple-system, sans-serif";
@@ -204,11 +208,7 @@ const Renderer3D = (() => {
                 const end = [px + ux * scale, py + uy * scale, pz + uz * scale];
                 drawSegmentClip(ctx, start, end, vpMatrix, width, height, COLORS.rotAxis, 1.6, true);
 
-                const ptScreen = Math3D.projectClipToScreen(
-                    Math3D.transformHomogeneous(vpMatrix, [px, py, pz, 1]),
-                    width,
-                    height
-                );
+                const ptScreen = projectPointToScreen([px, py, pz], vpMatrix, width, height);
                 if (ptScreen) {
                     ctx.fillStyle = COLORS.rotAxis;
                     ctx.beginPath();
@@ -218,19 +218,18 @@ const Renderer3D = (() => {
             }
         }
 
-        if (options.showSolid && triangles && triangles.length > 0) {
+        const hasTriangles = triangles && triangles.length > 0;
+        if (hasTriangles && options.showSolid) {
             rasterizeZBufferTriangles(ctx, width, height, vertices, triangles, vpMatrix, modelMatrix, eye, light, options);
         } else {
-            const projected = vertices.map((v) =>
-                Math3D.projectClipToScreen(Math3D.transformHomogeneous(vpMatrix, [v[0], v[1], v[2], 1]), width, height)
-            );
+            const projected = vertices.map((v) => projectPointToScreen(v, vpMatrix, width, height));
             const isMirrored = Math3D.linearDet3x3(modelMatrix) < 0;
 
             ctx.strokeStyle = COLORS.wireframe;
             ctx.lineWidth = 1.6;
             ctx.lineJoin = "round";
 
-            if (options.showCulling && triangles && triangles.length > 0) {
+            if (options.showCulling && hasTriangles) {
                 ctx.beginPath();
                 for (const tri of triangles) {
                     const [i0, i1, i2, kind] = tri;
