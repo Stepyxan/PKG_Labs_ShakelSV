@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Лабораторная работа 6 — 3D-модель буквы «Ш»</title>
+    <title>Лабораторная работа 6 — Буква «Ш» и 3D-генератор по Seed</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,42 +11,67 @@
         <aside class="sidebar">
             <header class="sidebar-header">
                 <h1>3D-визуализация</h1>
-                <p>Каркасная модель, преобразования и проекции</p>
+                <p>Модель «Ш», генератор по Seed, Z-буфер и проекции</p>
             </header>
 
             <section class="panel-section">
-                <h2>Объект (6а)</h2>
-                <div class="object-meta">
-                    <span class="object-name">Буква «Ш»</span>
-                    <span class="stats-bar" id="model-stats">Вершин: 24 · Рёбер: 36</span>
+                <h2>Режим и объект</h2>
+                <div class="model-switcher" role="group" aria-label="Выбор модели">
+                    <button type="button" class="model-btn is-active" data-model="letter-sh">Буква «Ш»</button>
+                    <button type="button" class="model-btn" data-model="seed-part">Деталь (Seed)</button>
                 </div>
+
+                <div id="seed-controls" class="seed-box is-hidden">
+                    <div class="seed-row">
+                        <label for="seed-input">Seed</label>
+                        <input type="number" id="seed-input" step="1" value="1042">
+                        <button type="button" id="btn-generate" class="btn-chip btn-accent">Сгенерировать</button>
+                    </div>
+                </div>
+
                 <div class="checkbox-group">
+                    <label id="wrap-toggle-solid" class="is-hidden"><input type="checkbox" id="toggle-solid" checked> Z-буфер и свет</label>
+                    <label id="wrap-toggle-culling" class="is-hidden"><input type="checkbox" id="toggle-culling" checked> Back-Face Culling</label>
                     <label><input type="checkbox" id="toggle-axes" checked> Оси координат</label>
                     <label><input type="checkbox" id="toggle-grid" checked> Сетка Oxz</label>
-                    <label><input type="checkbox" id="toggle-vertices" checked> Вершины</label>
+                    <label><input type="checkbox" id="toggle-vertices"> Вершины</label>
                     <label><input type="checkbox" id="toggle-rot-axis" checked> Ось вращения</label>
                 </div>
             </section>
 
             <section class="panel-section">
-                <h2>Масштабирование (6б)</h2>
-                <div class="slider-grid">
-                    <label for="scale-x">Sx</label>
-                    <input type="range" id="scale-x" min="0.2" max="2.5" step="0.05" value="1">
-                    <input type="number" id="scale-x-num" min="0.2" max="2.5" step="0.05" value="1">
+                <h2>Параметры и диагностика</h2>
+                <div class="spec-card" id="spec-panel"></div>
+            </section>
 
-                    <label for="scale-y">Sy</label>
-                    <input type="range" id="scale-y" min="0.2" max="2.5" step="0.05" value="1">
-                    <input type="number" id="scale-y-num" min="0.2" max="2.5" step="0.05" value="1">
-
-                    <label for="scale-z">Sz</label>
-                    <input type="range" id="scale-z" min="0.2" max="2.5" step="0.05" value="1">
-                    <input type="number" id="scale-z-num" min="0.2" max="2.5" step="0.05" value="1">
+            <section class="panel-section is-hidden" id="light-section">
+                <h2>Источник света (Ламберт)</h2>
+                <div class="triple-input">
+                    <input type="number" id="light-x" step="0.5" value="4" aria-label="Lx">
+                    <input type="number" id="light-y" step="0.5" value="6" aria-label="Ly">
+                    <input type="number" id="light-z" step="0.5" value="5" aria-label="Lz">
                 </div>
             </section>
 
             <section class="panel-section">
-                <h2>Перенос (6б)</h2>
+                <h2>Масштабирование</h2>
+                <div class="slider-grid">
+                    <label for="scale-x">Sx</label>
+                    <input type="range" id="scale-x" min="-2.5" max="2.5" step="0.05" value="1">
+                    <input type="number" id="scale-x-num" min="-2.5" max="2.5" step="0.05" value="1">
+
+                    <label for="scale-y">Sy</label>
+                    <input type="range" id="scale-y" min="-2.5" max="2.5" step="0.05" value="1">
+                    <input type="number" id="scale-y-num" min="-2.5" max="2.5" step="0.05" value="1">
+
+                    <label for="scale-z">Sz</label>
+                    <input type="range" id="scale-z" min="-2.5" max="2.5" step="0.05" value="1">
+                    <input type="number" id="scale-z-num" min="-2.5" max="2.5" step="0.05" value="1">
+                </div>
+            </section>
+
+            <section class="panel-section">
+                <h2>Перенос</h2>
                 <div class="slider-grid">
                     <label for="trans-x">Tx</label>
                     <input type="range" id="trans-x" min="-4" max="4" step="0.1" value="0">
@@ -63,7 +88,7 @@
             </section>
 
             <section class="panel-section">
-                <h2>Вращение вокруг произвольной оси (6б)</h2>
+                <h2>Вращение вокруг оси P₁P₂</h2>
                 <div class="preset-row">
                     <button type="button" class="btn-chip" data-axis="1,0,0">OX</button>
                     <button type="button" class="btn-chip" data-axis="0,1,0">OY</button>
@@ -71,14 +96,14 @@
                     <button type="button" class="btn-chip" data-axis="1,1,1">(1, 1, 1)</button>
                 </div>
 
-                <div class="sub-label">Точка на оси P₀ (x₀, y₀, z₀)</div>
+                <div class="sub-label">Точка P₁ (x₁, y₁, z₁)</div>
                 <div class="triple-input">
-                    <input type="number" id="axis-px" step="0.1" value="0" aria-label="x0">
-                    <input type="number" id="axis-py" step="0.1" value="0" aria-label="y0">
-                    <input type="number" id="axis-pz" step="0.1" value="0" aria-label="z0">
+                    <input type="number" id="axis-px" step="0.1" value="0" aria-label="x1">
+                    <input type="number" id="axis-py" step="0.1" value="0" aria-label="y1">
+                    <input type="number" id="axis-pz" step="0.1" value="0" aria-label="z1">
                 </div>
 
-                <div class="sub-label">Направляющий вектор u (ux, uy, uz)</div>
+                <div class="sub-label">Направление / точка P₂ (ux, uy, uz)</div>
                 <div class="triple-input">
                     <input type="number" id="axis-ux" step="0.1" value="0" aria-label="ux">
                     <input type="number" id="axis-uy" step="0.1" value="1" aria-label="uy">
@@ -93,14 +118,14 @@
             </section>
 
             <section class="panel-section">
-                <h2>Итоговая матрица M = T · R · S</h2>
+                <h2>Матрица моделирования M</h2>
                 <div class="matrix-wrapper">
                     <table class="matrix-table" id="matrix-output"></table>
                 </div>
             </section>
 
             <div class="action-buttons">
-                <button type="button" id="reset-transform" class="btn-primary">Сбросить преобразования</button>
+                <button type="button" id="reset-transform" class="btn-primary">Сброс преобразований</button>
                 <button type="button" id="reset-camera" class="btn-secondary">Сбросить камеру</button>
             </div>
         </aside>
@@ -108,7 +133,7 @@
         <main class="workspace">
             <section class="card main-viewport">
                 <div class="card-header">
-                    <span class="card-title">3D-пространство (каркасная модель буквы «Ш»)</span>
+                    <span class="card-title" id="viewport-title">3D-пространство (буква «Ш»)</span>
                     <span class="card-hint">ЛКМ — вращение камеры · Колесо — масштаб</span>
                 </div>
                 <div class="canvas-container">
